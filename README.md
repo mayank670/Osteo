@@ -79,7 +79,7 @@ Clinically, osteoporosis is diagnosed by DXA bone-density (T-score). This projec
 
 ## Web frontend (demo)
 
-`frontend/` is a web page that runs the trained model in the browser, with no server-side AI and no GPU. You upload, drop or paste a knee X-ray, or click a test-set sample. The page shows the predicted class, the three probabilities, a position on a Normal to Osteoporosis scale and a Grad-CAM heat-map. The heat-map has Original, Heat-map and draggable Compare views, and you can choose which class it explains. The page flags uncertain results and colour images that are not X-rays, and can save the result as a PNG. Below that are the test results and the limitations.
+`frontend/` is a one-screen web app that runs the trained model in the browser, with no server-side AI and no GPU. It opens empty. You drop, paste or choose a knee X-ray, or click one of 3 samples. It then shows the grade, the probabilities, a Normal to Osteoporosis scale and a Grad-CAM heat-map. The heat-map has Original, Heat-map and draggable Compare views, and the result can be saved as a PNG. The page flags uncertain results and colour images.
 
 **Start it locally:** double-click `run_frontend.bat`. You can also run `python -m http.server 8000` inside `frontend/` and open http://localhost:8000. Opening `index.html` directly from disk does not work, because browsers block loading the model from `file://`. The first load takes a few seconds while about 31 MB loads (the model plus the ONNX Runtime engine). After that, one X-ray takes about 1–3 s on a laptop CPU. This is inference only, not training.
 

@@ -4,240 +4,172 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OsteoScan · Knee X-ray bone health check</title>
-<meta name="description" content="Upload a knee X-ray and an EfficientNet model running in your browser classifies it as Normal, Osteopenia or Osteoporosis, with a Grad-CAM heat-map of where it looked.">
+<meta name="description" content="Upload a knee X-ray and a deep-learning model running in your browser grades it as Normal, Osteopenia or Osteoporosis, with a heat-map of where it looked.">
 <meta name="theme-color" content="#0a0c0f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c0f'/%3E%3Cpath d='M9 7a3 3 0 0 1 5 2l4 4a3 3 0 0 1 4 1 3 3 0 0 1-1 5l-4 4a3 3 0 0 1-2 5 3 3 0 0 1-4-3 3 3 0 0 1-3-4 3 3 0 0 1 4-2l4-4-4-4a3 3 0 0 1-3-4z' fill='%234cc3e0'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a2027'/%3E%3Cpath d='M9 7a3 3 0 0 1 5 2l4 4a3 3 0 0 1 4 1 3 3 0 0 1-1 5l-4 4a3 3 0 0 1-2 5 3 3 0 0 1-4-3 3 3 0 0 1-3-4 3 3 0 0 1 4-2l4-4-4-4a3 3 0 0 1-3-4z' fill='%234cc3e0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="preload" href="model.onnx" as="fetch" crossorigin>
 <link rel="preload" href="ort/ort-wasm-simd-threaded.wasm" as="fetch" crossorigin>
 <style>
-:root{color-scheme:light dark;
-  --bg:light-dark(#f5f4f1,#0d1014);--panel:light-dark(#fff,#151a20);--ink:light-dark(#15181c,#e9ebee);
-  --mute:light-dark(#5b626b,#98a1ab);--rule:light-dark(#e0ddd6,#262c34);--acc:light-dark(#0a6e8a,#4cc3e0);
-  --c0:light-dark(#1d7a5a,#43c595);--c1:light-dark(#a86400,#f0ad3c);--c2:light-dark(#c2272d,#ff6b6b);
-  --film:#0a0c0f;--film2:#12161b;--film3:#1a2027;--fink:#e8ebee;--fmute:#97a0aa;--frule:#262d36;--fac:#4cc3e0}
+:root{color-scheme:dark;--bg:#0a0c0f;--p1:#12161b;--p2:#1a2027;--ink:#e8ebee;--mute:#949daa;--rule:#252c35;--acc:#4cc3e0;
+  --c0:#43c595;--c1:#f0ad3c;--c2:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,.big{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;line-height:1.05;margin:0}
-h2{font-size:clamp(26px,3.2vw,38px);margin-bottom:10px}
-h3{font-size:18px;margin:0 0 12px}
-p{margin:0 0 12px;max-width:68ch}
-a{color:var(--acc)}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-button,select,input{font:inherit}
-:focus-visible{outline:3px solid var(--fac);outline-offset:2px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{width:100%;max-width:1180px;margin:0 auto;padding:0 20px}
 
-/* top bar + hero (always dark: a radiology workstation) */
-.hero{background:var(--film);color:var(--fink)}
-.top{display:flex;align-items:center;gap:20px;padding:14px 0;border-bottom:1px solid var(--frule)}
-.brand{display:flex;align-items:center;gap:10px;font:700 20px "IBM Plex Sans Condensed",sans-serif;color:var(--fink);text-decoration:none}
-.brand svg{width:28px;height:28px}
-.top nav{margin-left:auto;display:flex;gap:18px;overflow-x:auto}
-.top nav a{color:var(--fmute);text-decoration:none;font-size:15px;white-space:nowrap;padding:8px 0}
-.top nav a:hover{color:var(--fink)}
-.intro{padding:26px 0 18px;display:flex;flex-wrap:wrap;align-items:end;gap:10px 30px;justify-content:space-between}
-.intro h1{font-size:clamp(30px,4.4vw,50px)}
-.intro p{color:var(--fmute);margin:8px 0 0;max-width:60ch}
-.privacy{font-size:14px;color:var(--fmute);display:flex;align-items:center;gap:8px}
-.privacy svg{width:18px;height:18px;flex:none;color:var(--c0)}
-.tool{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;padding-bottom:40px}
-@media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}.top nav{display:none}}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font:700 21px "IBM Plex Sans Condensed",sans-serif}
+.brand svg{width:30px;height:30px}
+.privacy{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--mute)}
+.privacy svg{width:16px;height:16px;color:var(--c0);flex:none}
+@media(max-width:560px){.privacy span{display:none}}
 
-.viewer{background:#000;border:1px solid var(--frule);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.vbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 12px;background:var(--film2);border-bottom:1px solid var(--frule);font-size:14px;color:#cfd4da}
-.seg{display:flex;background:var(--film);border:1px solid var(--frule);border-radius:8px;padding:3px}
-.seg button{background:none;border:0;color:var(--fmute);padding:7px 12px;border-radius:6px;cursor:pointer;min-height:36px;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--film3);color:var(--fink);box-shadow:inset 0 0 0 1px #34404c}
-.vbar label{display:flex;align-items:center;gap:8px}
-.vbar select{font-size:16px;background:var(--film);color:var(--fink);border:1px solid var(--frule);border-radius:8px;padding:6px 8px;min-height:40px}
-.vbar input[type=range]{width:110px;accent-color:var(--fac)}
-.stage{position:relative;flex:1;display:grid;place-items:center;padding:14px;min-height:clamp(340px,58vh,640px)}
-.stage canvas{max-width:100%;max-height:62vh;display:block;border-radius:2px;cursor:default}
-.stage canvas[hidden]{display:none}
-.stage canvas.cmp{cursor:ew-resize;touch-action:none}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / .62);text-align:center;padding:20px;color:var(--fink)}
-.overlay[hidden]{display:none}
-.overlay .box{max-width:340px;width:100%}
-.prog{height:6px;background:var(--frule);border-radius:3px;overflow:hidden;margin-top:12px}
-.prog i{display:block;height:100%;width:0;background:var(--fac);transition:width .2s}
-.spin{width:34px;height:34px;border:3px solid var(--frule);border-top-color:var(--fac);border-radius:50%;margin:0 auto 12px;animation:sp 0.9s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.dropzone{border:2px dashed var(--fac);border-radius:12px}
-.vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;padding:8px 12px;background:var(--film2);border-top:1px solid var(--frule);font-size:13px;color:var(--fmute)}
-.legend{display:flex;align-items:center;gap:6px}
-.legend i{display:block;width:84px;height:8px;border-radius:2px;background:linear-gradient(90deg,#00007f,#0000ff,#00ffff,#ffff00,#ff0000,#7f0000)}
+main{flex:1}
+main .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18px;padding-bottom:20px}
+@media(max-width:880px){main .wrap{grid-template-columns:minmax(0,1fr)}}
 
-.side{display:flex;flex-direction:column;gap:14px}
-.card{background:var(--film2);border:1px solid var(--frule);border-radius:12px;padding:18px}
-.verdict small{color:var(--fmute);font-size:14px}
-.verdict .big{display:block;font-size:clamp(36px,4.2vw,50px);font-weight:700;margin:4px 0 2px;color:var(--fink)}
-.verdict .sub{color:#cfd4da;font-size:15px;min-height:24px}
-.flag{margin-top:10px;font-size:14px;padding:8px 10px;border-radius:8px;background:#2a2112;color:#f3cf8a;border:1px solid #4a3a1d}
-.flag[hidden]{display:none}
-.scale{margin:16px 0 4px;position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#43c595,#f0ad3c 50%,#ff6b6b)}
-.scale b{position:absolute;top:-5px;width:4px;height:22px;margin-left:-2px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--film2);left:0;transition:left .5s}
-.scale b[hidden]{display:none}
-.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--fmute)}
-.probs{margin-top:14px;display:grid;gap:9px}
-.prow{display:grid;grid-template-columns:7.2em minmax(0,1fr) 3.4em;align-items:center;gap:10px;font-size:15px}
-.track{height:10px;background:var(--frule);border-radius:5px;overflow:hidden}
-.track span{display:block;height:100%;width:0;border-radius:5px;transition:width .5s}
-.prow em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-.actions{display:flex;flex-wrap:wrap;gap:10px}
-.btn{font-weight:600;font-size:16px;background:var(--fac);color:#04161c;border:0;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.btn.ghost{background:none;color:var(--fink);box-shadow:inset 0 0 0 1px #3a4552}
+.viewer{position:relative;background:#000;border:1px solid var(--rule);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:min(72vh,640px)}
+.loadbar{position:absolute;top:0;left:0;height:3px;width:0;background:var(--acc);transition:width .2s;z-index:3}
+.loadbar.done{opacity:0;transition:opacity .6s}
+
+/* empty state */
+.empty{flex:1;display:grid;place-items:center;padding:24px;text-align:center;cursor:pointer;border:2px dashed transparent;border-radius:14px;margin:10px;transition:border-color .2s,background .2s}
+.empty:hover,.viewer.drag .empty{border-color:#2f6f80;background:#06171c}
+.empty[hidden]{display:none}
+.empty .ico{width:64px;height:64px;margin:0 auto 14px;border-radius:16px;background:var(--p2);display:grid;place-items:center;color:var(--acc)}
+.empty .ico svg{width:30px;height:30px}
+.empty h1{font:700 clamp(26px,3.4vw,38px)/1.1 "IBM Plex Sans Condensed",sans-serif;margin:0 0 8px}
+.empty p{margin:0 auto 18px;color:var(--mute);max-width:42ch}
+.btn{font-weight:600;font-size:16px;background:var(--acc);color:#04161c;border:0;border-radius:9px;padding:10px 20px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:var(--p2);color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.hint{font-size:13px;color:var(--fmute);margin:10px 0 0}
-.status{font-size:14px;color:var(--fmute);margin-top:8px;min-height:20px}
-.status.err{color:#ff8a8a}
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
-.thumbs button{background:#000;border:2px solid transparent;border-radius:8px;padding:0;cursor:pointer;overflow:hidden;color:#dfe2e6;font-size:12px;line-height:1.3}
-.thumbs button[aria-pressed=true]{border-color:var(--fac)}
-.thumbs button:hover img{opacity:1}
-.thumbs img{display:block;width:100%;height:80px;object-fit:cover;opacity:.85}
-.thumbs span{display:block;padding:4px 2px;background:var(--film3)}
+.samples{margin-top:26px;font-size:14px;color:var(--mute)}
+.samples div{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.samples button{background:var(--p1);border:1px solid var(--rule);border-radius:9px;padding:0;cursor:pointer;overflow:hidden;color:var(--ink);font-size:12px;width:84px}
+.samples button:hover{border-color:var(--acc)}
+.samples img{display:block;width:100%;height:76px;object-fit:cover}
+.samples span{display:block;padding:4px 2px}
 
-/* lower sections follow the visitor's theme */
-.band{padding:52px 0;border-top:1px solid var(--rule)}
-.band.alt{background:var(--panel)}
-.lead{color:var(--mute);margin-bottom:26px}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-bottom:22px}
-.fig .big{font-size:clamp(40px,5vw,60px);font-weight:700;color:var(--acc);display:block}
-.fig span{color:var(--mute);font-size:15px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
-@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
-.band .track{background:var(--rule)}
-.cm{display:grid;grid-template-columns:6.8em repeat(3,minmax(0,1fr));gap:4px;font-size:14px}
-.cm div{padding:12px 4px;text-align:center;border-radius:4px;font-variant-numeric:tabular-nums}
-.cm .h{color:var(--mute);padding:4px 2px;font-size:13px}
-.cm .rh{text-align:left;align-self:center}
-.small{font-size:14px;color:var(--mute)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px}
-.step{border-top:3px solid var(--acc);padding-top:12px}
-.step h3{font-size:17px;margin-bottom:6px}
-.step p{font-size:15px;color:var(--mute)}
-.lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
-.lim div{border-left:3px solid var(--c1);padding-left:14px}
-.lim p{font-size:15px;color:var(--mute)}
-footer{padding:26px 0 40px;color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}
+/* result view */
+.stage{flex:1;display:grid;place-items:center;padding:14px;position:relative}
+.stage[hidden]{display:none}
+.stage canvas{max-width:100%;max-height:66vh;display:block;border-radius:2px}
+.stage canvas.cmp{cursor:ew-resize;touch-action:none}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / .6);z-index:2;color:var(--ink);font-size:15px;text-align:center;padding:20px}
+.busy[hidden]{display:none}
+.spin{width:32px;height:32px;border:3px solid var(--rule);border-top-color:var(--acc);border-radius:50%;margin:0 auto 10px;animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 12px;background:var(--p1);border-top:1px solid var(--rule);font-size:14px}
+.tools[hidden]{display:none}
+.seg{display:flex;background:var(--bg);border:1px solid var(--rule);border-radius:9px;padding:3px}
+.seg button{background:none;border:0;color:var(--mute);padding:6px 12px;border-radius:6px;cursor:pointer;min-height:36px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--p2);color:var(--ink)}
+.tools label{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.tools input[type=range]{width:100px;accent-color:var(--acc)}
+.tools .end{margin-left:auto;display:flex;gap:8px}
+.tools .btn{min-height:38px;padding:6px 14px;font-size:14px}
+
+/* result card */
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--p1);border:1px solid var(--rule);border-radius:14px;padding:20px}
+.res small{color:var(--mute);font-size:14px}
+.res .grade{display:block;font:700 clamp(38px,4.4vw,52px)/1.05 "IBM Plex Sans Condensed",sans-serif;margin:4px 0 4px}
+.res .sub{color:#cdd3da;font-size:15px}
+.res .wait{color:var(--mute);margin:6px 0 0}
+.flag{margin-top:12px;font-size:14px;padding:8px 10px;border-radius:8px;background:#2a2112;color:#f3cf8a;border:1px solid #4a3a1d}
+.flag[hidden],.res [hidden]{display:none}
+.scale{margin:18px 0 5px;position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c0),var(--c1) 50%,var(--c2))}
+.scale b{position:absolute;top:-6px;width:4px;height:22px;margin-left:-2px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--p1);transition:left .5s}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.probs{margin-top:16px;display:grid;gap:9px}
+.prow{display:grid;grid-template-columns:7em minmax(0,1fr) 3.4em;align-items:center;gap:10px;font-size:15px}
+.track{height:8px;background:var(--rule);border-radius:4px;overflow:hidden}
+.track span{display:block;height:100%;border-radius:4px;transition:width .5s}
+.prow em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.heatkey{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:16px}
+.heatkey i{display:block;width:80px;height:8px;border-radius:2px;background:linear-gradient(90deg,#00007f,#0000ff,#00ffff,#ffff00,#ff0000,#7f0000)}
+.status{font-size:14px;color:#ff8a8a;margin-top:10px}
+.status:empty{display:none}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
+.stats b{display:block;font:700 26px/1.1 "IBM Plex Sans Condensed",sans-serif;color:var(--acc)}
+.stats span{font-size:13px;color:var(--mute)}
+.about{font-size:13px;color:var(--mute);margin:12px 0 0;text-align:center}
+
+footer{color:var(--mute);font-size:13px}
+footer .wrap{padding-top:6px;padding-bottom:20px;text-align:center}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:3s!important}}
 </style>
 </head>
 <body>
-<div class="hero">
-  <div class="wrap top">
-    <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a2027"/><path d="M9 7a3 3 0 0 1 5 2l4 4a3 3 0 0 1 4 1 3 3 0 0 1-1 5l-4 4a3 3 0 0 1-2 5 3 3 0 0 1-4-3 3 3 0 0 1-3-4 3 3 0 0 1 4-2l4-4-4-4a3 3 0 0 1-3-4z" fill="#4cc3e0"/></svg>OsteoScan</a>
-    <nav><a href="#results">Accuracy</a><a href="#how">How it works</a><a href="#limits">Limitations</a></nav>
-  </div>
-  <div class="wrap intro">
-    <div>
-      <h1>Knee X-ray bone health check</h1>
-      <p>Upload a knee X-ray. A deep-learning model grades it as Normal, Osteopenia or Osteoporosis and shows where in the image it looked.</p>
-    </div>
-    <div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Runs in your browser. Images are never uploaded.</div>
-  </div>
+<header><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a2027"/><path d="M9 7a3 3 0 0 1 5 2l4 4a3 3 0 0 1 4 1 3 3 0 0 1-1 5l-4 4a3 3 0 0 1-2 5 3 3 0 0 1-4-3 3 3 0 0 1-3-4 3 3 0 0 1 4-2l4-4-4-4a3 3 0 0 1-3-4z" fill="#4cc3e0"/></svg>OsteoScan</div>
+  <div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Runs in your browser · images are never uploaded</span></div>
+</div></header>
 
-  <section class="wrap tool" aria-label="Analyse an X-ray">
-    <div class="viewer">
-      <div class="vbar">
-        <div class="seg" role="group" aria-label="View">
-          <button type="button" data-mode="orig" aria-pressed="false">Original</button>
-          <button type="button" data-mode="heat" aria-pressed="true">Heat-map</button>
-          <button type="button" data-mode="compare" aria-pressed="false">Compare</button>
+<main><div class="wrap">
+  <section class="viewer" id="viewer" aria-label="X-ray">
+    <div class="loadbar" id="loadbar"></div>
+    <div class="empty" id="empty" role="button" tabindex="0" aria-label="Choose a knee X-ray">
+      <div>
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></div>
+        <h1>Check a knee X-ray</h1>
+        <p>Drop an image here, paste it, or choose a file. The model grades it as Normal, Osteopenia or Osteoporosis.</p>
+        <button class="btn" type="button" id="pick">Choose X-ray</button>
+        <div class="samples">No X-ray at hand? Try one:
+          <div id="samples"></div>
         </div>
-        <label>Explain <select id="camClass"><option value="pred">predicted class</option><option value="0">Normal</option><option value="1">Osteopenia</option><option value="2">Osteoporosis</option></select></label>
-        <label>Opacity <input type="range" id="alpha" min="10" max="90" value="45"></label>
       </div>
-      <div class="stage" id="stage">
-        <canvas id="view" tabindex="0" aria-label="X-ray with heat-map" hidden></canvas>
-        <div class="overlay" id="overlay"><div class="box"><div class="spin" id="spin"></div><div id="ovText">Loading the model…</div><div class="prog" id="prog"><i id="progBar"></i></div></div></div>
-      </div>
-      <div class="vfoot"><span id="info">No image yet</span><span class="legend">less <i></i> more influence</span></div>
     </div>
+    <div class="stage" id="stage" hidden><canvas id="view" tabindex="0" aria-label="X-ray with heat-map"></canvas></div>
+    <div class="busy" id="busy" hidden><div><div class="spin"></div><span id="busyText">Analysing…</span></div></div>
+    <div class="tools" id="tools" hidden>
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" data-mode="orig" aria-pressed="false">Original</button>
+        <button type="button" data-mode="heat" aria-pressed="true">Heat-map</button>
+        <button type="button" data-mode="compare" aria-pressed="false">Compare</button>
+      </div>
+      <label>Opacity <input type="range" id="alpha" min="10" max="90" value="45"></label>
+      <div class="end">
+        <button class="btn ghost" type="button" id="save">Save</button>
+        <button class="btn" type="button" id="again">New X-ray</button>
+      </div>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+  </section>
 
-    <div class="side">
-      <div class="card verdict" aria-live="polite">
-        <small id="vLabel">Result</small>
-        <span class="big" id="vClass">–</span>
-        <div class="sub" id="vSub">&nbsp;</div>
+  <div class="side">
+    <section class="card res" aria-live="polite">
+      <small id="rLabel">Result</small>
+      <p class="wait" id="wait">Upload an X-ray to see its grade here.</p>
+      <div id="out" hidden>
+        <span class="grade" id="grade"></span>
+        <div class="sub" id="sub"></div>
         <div class="flag" id="flag" hidden></div>
-        <div class="scale" aria-hidden="true"><b id="marker" hidden></b></div>
+        <div class="scale" aria-hidden="true"><b id="marker"></b></div>
         <div class="ticks"><span>Normal</span><span>Osteopenia</span><span>Osteoporosis</span></div>
         <div class="probs" id="probs"></div>
+        <div class="heatkey">Heat-map: <span>less</span><i></i><span>more influence</span></div>
       </div>
-      <div class="card">
-        <div class="actions">
-          <button class="btn" type="button" id="pick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload X-ray</button>
-          <button class="btn ghost" type="button" id="save" disabled>Save image</button>
-        </div>
-        <p class="hint">You can also drop an image anywhere on this page, or paste one with Ctrl+V. JPG or PNG.</p>
-        <input type="file" id="file" accept="image/*" hidden>
-        <div class="status" id="status" role="status"></div>
+      <div class="status" id="status" role="status"></div>
+    </section>
+    <section class="card">
+      <div class="stats">
+        <div><b>76%</b><span>test accuracy</span></div>
+        <div><b>0.86</b><span>ROC-AUC</span></div>
+        <div><b>76</b><span>unseen test X-rays</span></div>
       </div>
-      <div class="card">
-        <h3 style="font-size:15px;font-weight:600">Try X-rays from the test set <span style="color:var(--fmute);font-weight:400">(label shown)</span></h3>
-        <div class="thumbs" id="thumbs"></div>
-      </div>
-    </div>
-  </section>
-</div>
-
-<main>
-<section class="band" id="results">
-  <div class="wrap">
-    <h2>Right on 58 of 76 X-rays it had never seen</h2>
-    <p class="lead">Tested on a held-out set of 76 X-rays that were kept apart from training and checked for duplicates.</p>
-    <div class="figs">
-      <div class="fig"><span class="big">76.3%</span><span>accuracy (95% CI 66–86%)</span></div>
-      <div class="fig"><span class="big">0.855</span><span>ROC-AUC, one-vs-rest</span></div>
-      <div class="fig"><span class="big">0.753</span><span>macro F1 score</span></div>
-      <div class="fig"><span class="big">93%</span><span>of Osteopenia X-rays caught</span></div>
-    </div>
-    <p class="small" style="margin-bottom:30px">Official results come from the training run on a GPU in half precision. This page runs the same model in full precision, so two borderline X-rays (decided by 2–4 points) tip the other way, and it scores 56 of 76 (73.7%).</p>
-    <div class="two">
-      <div>
-        <h3>Share of each class recognised (recall)</h3>
-        <div class="probs" id="recall"></div>
-        <p class="small" style="margin-top:14px">The most common mistake is calling Osteoporosis "Osteopenia" (7 X-rays), the neighbouring stage.</p>
-      </div>
-      <div>
-        <h3>Confusion matrix: rows are the true class, columns the prediction</h3>
-        <div class="cm" id="cm"></div>
-      </div>
-    </div>
+      <p class="about">EfficientNet-B0 trained on 361 cleaned knee X-rays. Grad-CAM shows where it looked.</p>
+    </section>
   </div>
-</section>
+</div></main>
 
-<section class="band alt" id="how">
-  <div class="wrap">
-    <h2>What happens to your X-ray</h2>
-    <p class="lead">Everything below runs on your own device with ONNX Runtime Web. It is the same model and pre-processing as the Python code, checked pixel for pixel.</p>
-    <div class="steps">
-      <div class="step"><h3>1. Prepare</h3><p>Converted to grayscale, padded with black to a square so bones are not stretched, and resized to 448 × 448 pixels.</p></div>
-      <div class="step"><h3>2. Classify</h3><p>An EfficientNet-B0 network, pretrained on ImageNet and fine-tuned on 361 cleaned knee X-rays, scores the three classes.</p></div>
-      <div class="step"><h3>3. Double-check</h3><p>The X-ray is also scored mirrored left-to-right, and the two answers are averaged.</p></div>
-      <div class="step"><h3>4. Explain</h3><p>Grad-CAM highlights the regions that pushed the model towards a class. Red marks strong influence.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="limits">
-  <div class="wrap">
-    <h2>Read this before trusting a result</h2>
-    <p class="lead">OsteoScan is a research prototype. It is not a medical device and does not give a diagnosis.</p>
-    <div class="lim">
-      <div><h3>Diagnosis needs DXA</h3><p>Osteoporosis is diagnosed with a DXA bone-density scan. An X-ray-based guess cannot replace it.</p></div>
-      <div><h3>The labels are approximate</h3><p>The training labels come from heel ultrasound measurements, not from bone density of the knee itself.</p></div>
-      <div><h3>Small dataset</h3><p>Of 1,947 collected images only 513 were unique. Duplicates and images filed under two classes were removed.</p></div>
-      <div><h3>It also reads image layout</h3><p>Grad-CAM showed the model partly reacts to framing (one knee or both, borders). Restricted to bone only, accuracy fell to about 48%.</p></div>
-    </div>
-  </div>
-</section>
-</main>
-
-<footer><div class="wrap">OsteoScan · EfficientNet-B0 trained in PyTorch, exported to ONNX and run with ONNX Runtime Web. For research and education only.</div></footer>
+<footer><div class="wrap">Research prototype, not a medical diagnosis. Osteoporosis is diagnosed with a DXA bone-density scan.</div></footer>
 
 <script src="preprocess.js"></script>
 <script src="ort/ort.wasm.min.js"></script>
