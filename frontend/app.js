@@ -133,6 +133,7 @@ function showResult() {
   if (probs[top] < 0.5 || probs[top] - probs[order[1]] < 0.15)
     notes.push(`Uncertain: close between ${CLASSES[top]} and ${CLASSES[order[1]]}.`);
   if (colour > 12) notes.push("This is a colour image. X-rays are grayscale, so the result is probably meaningless.");
+  current.notes = notes;
   $("flag").textContent = notes.join(" ");
   $("flag").hidden = notes.length === 0;
   $("marker").style.left = (100 * (probs[1] * 0.5 + probs[2])).toFixed(1) + "%";
@@ -181,7 +182,7 @@ async function analyse(blob, meta) {
     const out = await session.run({ gray: new ort.Tensor("float32", Float32Array.from(input), [1, 1, H, W]) });
     const probs = Array.from(out.probs.data);
     current = {
-      bmp, meta, colour, probs,
+      bmp, meta, colour, probs, date: new Date(), notes: [],
       heat: heatCanvas(out.cam.data, argmax(probs)),   // explains the predicted class
       box: Preprocess.letterboxBox(bmp.width, bmp.height, W / H),
     };
@@ -228,6 +229,50 @@ $("save").addEventListener("click", () => {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }, "image/png");
+});
+
+/* ---------- PDF report ---------- */
+function snapshot(withHeat, maxSide) {
+  const { bmp, box } = current;
+  const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  const x = c.getContext("2d");
+  x.drawImage(bmp, 0, 0, c.width, c.height);
+  if (withHeat) {
+    const k = W / box.nw;
+    x.globalAlpha = 0.45;
+    x.drawImage(current.heat, box.left * k, box.top * k, bmp.width * k, bmp.height * k, 0, 0, c.width, c.height);
+  }
+  return { url: c.toDataURL("image/jpeg", 0.88), w: c.width, h: c.height };
+}
+let pdfLib = null;
+function loadJsPDF() {
+  if (!pdfLib) pdfLib = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "lib/jspdf.umd.min.js";
+    s.onload = () => (window.jspdf ? res(window.jspdf.jsPDF) : rej(new Error("PDF library missing")));
+    s.onerror = () => { pdfLib = null; rej(new Error("could not load the PDF library")); };
+    document.head.appendChild(s);
+  });
+  return pdfLib;
+}
+$("report").addEventListener("click", async () => {
+  if (!current) return;
+  const b = $("report"), html = b.innerHTML;
+  b.disabled = true; b.textContent = "Preparing PDF…";
+  try {
+    const jsPDF = await loadJsPDF();
+    const top = argmax(current.probs);
+    const doc = OsteoReport.build(jsPDF, {
+      name: current.meta.name, width: current.bmp.width, height: current.bmp.height, date: current.date,
+      classes: CLASSES, probs: current.probs, top, notes: current.notes, label: current.meta.label || null,
+      xray: snapshot(false, 1000), heat: snapshot(true, 1000),
+    });
+    doc.save(`osteoscan-report-${CLASSES[top].toLowerCase()}.pdf`);
+  } catch (e) {
+    setStatus("Could not create the report: " + e.message);
+  } finally { b.disabled = false; b.innerHTML = html; }
 });
 
 /* ---------- events ---------- */

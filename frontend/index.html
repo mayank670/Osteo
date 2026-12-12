@@ -47,6 +47,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);
 .empty p{margin:0 auto 18px;color:var(--mute);max-width:42ch}
 .btn{font-weight:600;font-size:16px;background:var(--acc);color:#04161c;border:0;border-radius:9px;padding:10px 20px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.ghost{background:var(--p2);color:var(--ink)}
+.btn.wide{width:100%;margin-top:18px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .samples{margin-top:26px;font-size:14px;color:var(--mute)}
 .samples div{display:flex;gap:10px;justify-content:center;margin-top:10px}
@@ -155,6 +156,7 @@ footer .wrap{padding-top:6px;padding-bottom:20px;text-align:center}
         <div class="ticks"><span>Normal</span><span>Osteopenia</span><span>Osteoporosis</span></div>
         <div class="probs" id="probs"></div>
         <div class="heatkey">Heat-map: <span>less</span><i></i><span>more influence</span></div>
+        <button class="btn wide" type="button" id="report"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Download report (PDF)</button>
       </div>
       <div class="status" id="status" role="status"></div>
     </section>
@@ -173,6 +175,7 @@ footer .wrap{padding-top:6px;padding-bottom:20px;text-align:center}
 
 <script src="preprocess.js"></script>
 <script src="ort/ort.wasm.min.js"></script>
+<script src="report.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
