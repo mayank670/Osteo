@@ -1,0 +1,5 @@
+*.onnx binary
+*.wasm binary
+*.pt binary
+*.jpg binary
+*.png binary

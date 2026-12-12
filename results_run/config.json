@@ -1,0 +1,26 @@
+{
+  "knee_crop": false,
+  "data_dir": "/tmp/osteo_project/data_clean",
+  "out_dir": "/kaggle/working/outputs",
+  "model_name": "efficientnet_b0",
+  "pretrained": true,
+  "img_h": 448,
+  "img_w": 448,
+  "epochs": 40,
+  "batch_size": 16,
+  "lr": 0.0003,
+  "weight_decay": 0.0001,
+  "warmup_epochs": 2,
+  "label_smoothing": 0.1,
+  "use_class_weights": true,
+  "patience": 10,
+  "amp": true,
+  "num_workers": 2,
+  "seed": 42,
+  "tta": true,
+  "classes": [
+    "Normal",
+    "Osteopenia",
+    "Osteoporosis"
+  ]
+}

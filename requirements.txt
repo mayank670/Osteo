@@ -1,0 +1,11 @@
+# All of these are pre-installed on Google Colab (training runs there).
+# Locally only numpy + pillow are needed for prepare_data.py / make_bundle.py.
+torch>=2.1
+torchvision>=0.16
+numpy
+pillow
+pandas
+scikit-learn
+matplotlib
+# optional, for the web demo cell in the notebook
+gradio

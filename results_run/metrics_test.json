@@ -1,0 +1,59 @@
+{
+  "split": "test",
+  "unit": "image",
+  "best_epoch": 12,
+  "n_images": 76,
+  "accuracy": 0.7631578947368421,
+  "macro_f1": 0.7526736462906675,
+  "macro_roc_auc_ovr": 0.8552966940466941,
+  "accuracy_95ci": [
+    0.6578947368421053,
+    0.8552631578947368
+  ],
+  "report": "              precision    recall  f1-score   support\n\n      Normal      0.857     0.692     0.766        26\n  Osteopenia      0.743     0.929     0.825        28\nOsteoporosis      0.700     0.636     0.667        22\n\n    accuracy                          0.763        76\n   macro avg      0.767     0.752     0.753        76\nweighted avg      0.770     0.763     0.759        76\n",
+  "confusion_matrix": [
+    [
+      18,
+      2,
+      6
+    ],
+    [
+      2,
+      26,
+      0
+    ],
+    [
+      1,
+      7,
+      14
+    ]
+  ],
+  "per_knee": {
+    "n_images": 76,
+    "accuracy": 0.7631578947368421,
+    "macro_f1": 0.7526736462906675,
+    "macro_roc_auc_ovr": 0.8552966940466941,
+    "accuracy_95ci": [
+      0.6578947368421053,
+      0.8552631578947368
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      Normal      0.857     0.692     0.766        26\n  Osteopenia      0.743     0.929     0.825        28\nOsteoporosis      0.700     0.636     0.667        22\n\n    accuracy                          0.763        76\n   macro avg      0.767     0.752     0.753        76\nweighted avg      0.770     0.763     0.759        76\n",
+    "confusion_matrix": [
+      [
+        18,
+        2,
+        6
+      ],
+      [
+        2,
+        26,
+        0
+      ],
+      [
+        1,
+        7,
+        14
+      ]
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+# Render Blueprint: hosts frontend/ as a static site (the model runs in the visitor's browser).
+services:
+  - type: web
+    name: osteoscan
+    runtime: static
+    buildCommand: "true"
+    staticPublishPath: ./frontend
+    headers:
+      - path: /**/*.wasm
+        name: Content-Type
+        value: application/wasm
+      - path: /**/*.mjs
+        name: Content-Type
+        value: text/javascript
+      - path: /ort/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /model.onnx
+        name: Cache-Control
+        value: public, max-age=86400
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

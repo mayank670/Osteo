@@ -1,0 +1,9 @@
+# Large / private data - not needed to host the frontend
+OS Collected Data/
+data_clean/
+data_knees/
+*.zip
+venv/
+.venv/
+__pycache__/
+*.pyc
